@@ -1,35 +1,332 @@
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kho Lưu Trữ Siêu Dung Lượng - Hỗ Trợ Mọi Định Dạng File</title>
+    <title>Kho Lưu Trữ Đồng Bộ Qua GitHub API</title>
     
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
 
     <style>
-        *{ 
-            margin:0; 
-            padding:0; 
-            box-sizing:border-box; 
-            font-family:Arial, sans-serif; 
-        }
+        *{ margin:0; padding:0; box-sizing:border-box; font-family:Arial, sans-serif; }
+        body{ background:#f4f6f9; padding-bottom: 60px; }
+        header{ background:#1e3a8a; color:white; text-align:center; padding:20px; }
         
-        body{ 
-            background:#f4f6f9; 
-            padding-bottom: 100px; 
-        }
+        .container{ width:90%; max-width:1200px; margin:30px auto; }
         
-        header{ 
-            background:#1e3a8a; 
-            color:white; 
-            text-align:center; 
-            padding:20px; 
-            margin-bottom: 20px; 
-        }
+        .upload-zone { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 25px; display: flex; gap: 15px; align-items: center; flex-wrap: wrap; }
+        .upload-zone input[type="file"] { padding: 8px; border: 1px dashed #cbd5e1; border-radius: 6px; cursor: pointer; background: #f8fafc; }
+        .btn-add { background: #10b981; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        .btn-add:hover { background: #059669; }
+        .btn-add:disabled { background: #cbd5e1; cursor: not-allowed; }
+
+        .menu{ display:flex; justify-content:center; gap:15px; margin-bottom:25px; flex-wrap: wrap;}
+        .menu button{ background:#2563eb; color:white; border:none; padding:12px 20px; border-radius:8px; cursor:pointer; font-size:15px; transition: 0.2s; }
+        .menu button:hover, .menu button.active-menu{ background:#1d4ed8; font-weight: bold; }
+        .section{ display:none; background:white; padding:20px; border-radius:10px; box-shadow:0 2px 10px rgba(0,0,0,0.1); }
+        .section.active{ display:block; }
         
-        .container{ 
-            width:90%; 
-            max-width:1200px; 
-            margin:30px auto
+        .grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:20px; margin-top:20px; }
+        .card{ border:1px solid #ddd; border-radius:10px; padding:15px; text-align:center; background:white; display: flex; flex-direction: column; justify-content: space-between; word-break: break-all; position: relative;}
+        .card img{ width:100%; height:180px; object-fit:cover; border-radius:5px; }
+        .card video{ width:100%; height:180px; background: black; border-radius:5px; }
+        .file-icon{ font-size:60px; margin:15px 0; }
+        
+        .action-btns { display: flex; gap: 5px; margin-top: 10px; }
+        .action-btns a, .action-btns button { flex: 1; padding: 8px 4px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; text-decoration: none; font-size: 12px; text-align: center;}
+        .btn-view { background:#0284c7; color:white; }
+        .btn-view:hover { background:#0369a1; }
+        .btn-delete { background:#ef4444; color:white; }
+        .btn-delete:hover { background:#dc2626; }
+.modal { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.95); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-content { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 30px; position: relative; color: white; }
+        .close-modal { position: absolute; top: 20px; right: 30px; font-size: 40px; cursor: pointer; color: #cbd5e1; z-index: 1010; transition: 0.2s;}
+        .close-modal:hover { color: #ef4444; }
+        #modal-title { font-size: 24px; margin-bottom: 10px; text-align: center; max-width: 80%; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+        .modal-body-preview { flex: 1; width: 100%; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+        .modal-body-preview img, .modal-body-preview video { max-width: 95%; max-height: 80vh; border-radius: 8px; object-fit: contain; }
+        
+        .office-view-container { width: 90%; height: 80vh; background: white; color: black; overflow: auto; padding: 30px; border-radius: 8px; text-align: left;}
+        .office-view-container table { border-collapse: collapse; width: 100%; margin-top: 10px;}
+        .office-view-container td, .office-view-container th { border: 1px solid #cbd5e1; padding: 8px; font-size: 13px; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>Hệ Thống Quản Lý File Tự Động Đồng Bộ GitHub</h1>
+</header>
+
+<div class="container">
+    <!-- KHU VỰC THÊM FILE MỚI -->
+    <div class="upload-zone">
+        <strong style="color: #1e3a8a;">Tải tệp tin lên GitHub:</strong>
+        <input type="file" id="file-input">
+        <button class="btn-add" id="upload-btn" onclick="uploadFileToGitHub()">➕ Thêm lên GitHub</button>
+        <span id="status-text" style="margin-left: 10px; font-weight: bold; color: #475569;"></span>
+    </div>
+
+    <!-- MENU ĐIỀU HƯỚNG -->
+    <div class="menu">
+        <button id="btn-images" class="active-menu" onclick="showSection('images')">📷 Hình ảnh</button>
+        <button id="btn-documents" onclick="showSection('documents')">📄 Tài liệu Office</button>
+        <button id="btn-videos" onclick="showSection('videos')">🎥 Video</button>
+        <button id="btn-others" onclick="showSection('others')">📦 Khác</button>
+    </div>
+
+    <!-- CÁC KHU VỰC HIỂN THỊ -->
+    <div id="images" class="section active">
+        <h2>📷 data/images/</h2>
+        <div class="grid" id="grid-images"></div>
+    </div>
+    <div id="documents" class="section">
+        <h2>📄 data/documents/</h2>
+        <div class="grid" id="grid-documents"></div>
+    </div>
+    <div id="videos" class="section">
+        <h2>🎥 data/videos/</h2>
+        <div class="grid" id="grid-videos"></div>
+    </div>
+    <div id="others" class="section">
+        <h2>📦 data/others/</h2>
+<div class="grid" id="grid-others"></div>
+    </div>
+</div>
+
+<div id="detail-modal" class="modal" onclick="closeModalWindow(event)">
+    <div class="modal-content">
+        <span class="close-modal" onclick="closeModal()">&times;</span>
+        <h3 id="modal-title">Chi tiết tệp tin</h3>
+        <div class="modal-body-preview" id="modal-preview"></div>
+    </div>
+</div>
+
+<script>
+    // =========================================================================
+    // ⚙️ CẤU HÌNH THÔNG TIN GITHUB CỦA BẠN TẠI ĐÂY
+    // =========================================================================
+    const GH_OWNER = "nguyentrongtran986817"; 
+    const GH_REPO = "bigdatadriver";
+    const GH_BRANCH = "main"; // hoặc master tùy repo của bạn
+    const GH_TOKEN = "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"; 
+    // =========================================================================
+
+    let fileData = { images: [], documents: [], videos: [], others: [] };
+
+    document.addEventListener("DOMContentLoaded", function() {
+        if(GH_TOKEN === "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") {
+            alert("Vui lòng cấu hình Token GitHub vào trong đoạn mã script trước khi sử dụng!");
+        }
+        fetchFilesFromGitHub();
+    });
+
+    function showSection(sectionId) {
+        document.querySelectorAll('.section').forEach(sec => sec.classList.remove('active'));
+        document.querySelectorAll('.menu button').forEach(btn => btn.classList.remove('active-menu'));
+        document.getElementById(sectionId).classList.add('active');
+        document.getElementById('btn-' + sectionId).classList.add('active-menu');
+    }
+
+    function getFileIcon(fileName) {
+        const ext = fileName.split('.').pop().toLowerCase();
+        if (['zip', 'rar', '7z'].includes(ext)) return '📁';
+        if (['pdf'].includes(ext)) return '📄';
+        if (['xlsx', 'xls'].includes(ext)) return '📊';
+        if (['docx', 'doc'].includes(ext)) return '📝';
+        return '📦'; 
+    }
+
+    function getTargetFolder(fileName) {
+        const ext = fileName.split('.').pop().toLowerCase();
+        if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'].includes(ext)) return 'images';
+        if (['doc', 'docx', 'xls', 'xlsx', 'pdf', 'ppt', 'pptx', 'txt'].includes(ext)) return 'documents';
+        if (['mp4', 'webm', 'ogg', 'mkv', 'mov'].includes(ext)) return 'videos';
+        return 'others';
+    }
+
+    // 1. TỰ ĐỘNG QUÉT TOÀN BỘ FILE TỪ GITHUB VỀ GIAO DIỆN
+    async function fetchFilesFromGitHub() {
+        const categories = ['images', 'documents', 'videos', 'others'];
+        document.getElementById('status-text').textContent = "🔄 Đang đồng bộ dữ liệu...";
+        
+        // Reset cục bộ
+        categories.forEach(c => fileData[c] = []);
+
+        for (const cat of categories) {
+            try {
+const response = await fetch(`https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/data/${cat}?ref=${GH_BRANCH}`, {
+                    headers: { "Authorization": `token ${GH_TOKEN}` }
+                });
+                if (response.status === 200) {
+                    const data = await response.json();
+                    data.forEach(item => {
+                        if(item.type === 'file') {
+                            fileData[cat].push({
+                                name: item.name,
+                                downloadUrl: item.download_url, // Link tải trực tiếp
+                                sha: item.sha // Mã định danh phục vụ việc xóa
+                            });
+                        }
+                    });
+                }
+            } catch (err) { console.error("Lỗi quét thư mục: " + cat); }
+        }
+        document.getElementById('status-text').textContent = "✅ Đã đồng bộ hoàn tất!";
+        renderAllFiles();
+    }
+
+    // 2. CHỨC NĂNG THÊM FILE TRỰC TIẾP LÊN GITHUB
+    function uploadFileToGitHub() {
+        const fileInput = document.getElementById('file-input');
+        if (fileInput.files.length === 0) return alert('Hãy chọn file!');
+
+        const file = fileInput.files[0];
+        const folder = getTargetFolder(file.name);
+        const path = `data/${folder}/${file.name}`;
+        
+        const btn = document.getElementById('upload-btn');
+        btn.disabled = true;
+        document.getElementById('status-text').textContent = "⏳ Đang tải lên GitHub...";
+
+        const reader = new FileReader();
+        reader.onload = async function(e) {
+            const contentBase64 = e.target.result.split(',')[1];
+
+            // Gửi API yêu cầu GitHub tự tạo file thật trong repo
+            const response = await fetch(`https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${path}`, {
+                method: "PUT",
+                headers: {
+                    "Authorization": `token ${GH_TOKEN}`,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    message: `Upload tệp tin ${file.name} qua Web UI`,
+                    content: contentBase64,
+                    branch: GH_BRANCH
+                })
+            });
+
+            if (response.ok) {
+                fileInput.value = '';
+                // Đợi 2 giây để GitHub Pages kịp làm mới rồi quét lại dữ liệu
+                setTimeout(() => {
+                    fetchFilesFromGitHub();
+                    showSection(folder);
+                    btn.disabled = false;
+                }, 2000);
+            } else {
+                alert("Tải lên thất bại! Kiểm tra lại Token hoặc cấu hình.");
+                btn.disabled = false;
+            }
+        };
+        reader.readAsDataURL(file);
+    }
+
+    // 3. CHỨC NĂNG XÓA FILE THẬT KHỎI GITHUB
+async function deleteFileFromGitHub(folder, fileName, sha) {
+        if (!confirm(`Bạn có chắc muốn xóa file ${fileName} khỏi hệ thống GitHub?`)) return;
+        
+        document.getElementById('status-text').textContent = "⏳ Đang xóa file trên GitHub...";
+        const path = `data/${folder}/${fileName}`;
+
+        const response = await fetch(`https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${path}`, {
+            method: "DELETE",
+            headers: {
+                "Authorization": `token ${GH_TOKEN}`,
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                message: `Xóa tệp tin ${fileName} qua Web UI`,
+                sha: sha,
+                branch: GH_BRANCH
+            })
+        });
+
+        if (response.ok) {
+            setTimeout(() => {
+                fetchFilesFromGitHub();
+            }, 2000);
+        } else {
+            alert("Không thể xóa file! Vui lòng thử lại.");
+        }
+    }
+
+    // 4. VẼ GIAO DIỆN
+    function renderAllFiles() {
+        const categories = ['images', 'documents', 'videos', 'others'];
+        
+        categories.forEach(category => {
+            const grid = document.getElementById(`grid-${category}`);
+            grid.innerHTML = '';
+            
+            if (fileData[category].length === 0) {
+                grid.innerHTML = `<p style="color:#94a3b8; grid-column: 1/-1; text-align:center; padding: 20px;">Thư mục trống</p>`;
+                return;
+            }
+
+            fileData[category].forEach(fileItem => {
+                const card = document.createElement('div');
+                card.className = 'card';
+                
+                let previewHTML = '';
+                if (category === 'images') previewHTML = `<img src="${fileItem.downloadUrl}">`;
+                else if (category === 'videos') previewHTML = `<video><source src="${fileItem.downloadUrl}"></video>`;
+                else previewHTML = `<div class="file-icon">${getFileIcon(fileItem.name)}</div>`;
+
+                card.innerHTML = `
+                    ${previewHTML}
+                    <p style="font-weight:bold; margin-top:10px; font-size: 14px;">${fileItem.name}</p>
+                    <div class="action-btns">
+                        <button class="btn-view" onclick="openDetail('${fileItem.downloadUrl}', '${fileItem.name}', '${category}')">🔍 Xem</button>
+                        <a class="btn-view" style="background:#10b981; line-height:24px;" href="${fileItem.downloadUrl}" download target="_blank">📥 Tải</a>
+                        <button class="btn-delete" onclick="deleteFileFromGitHub('${category}', '${fileItem.name}', '${fileItem.sha}')">🗑️ Xóa</button>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        });
+    }
+
+    // 5. XEM CHI TIẾT FILE
+    function openDetail(fileUrl, fileName, category) {
+const modal = document.getElementById('detail-modal');
+        const modalPreview = document.getElementById('modal-preview');
+        document.getElementById('modal-title').textContent = fileName;
+        modalPreview.innerHTML = '<p style="color:#94a3b8;">Đang tải tệp tin bản xem trước...</p>';
+        const fileNameLower = fileName.toLowerCase();
+
+        if (category === 'images') {
+            modalPreview.innerHTML = `<img src="${fileUrl}">`;
+        } 
+        else if (category === 'videos') {
+            modalPreview.innerHTML = `<video controls autoplay><source src="${fileUrl}"></video>`;
+        } 
+        else if (fileNameLower.endsWith('.pdf')) {
+            modalPreview.innerHTML = `<iframe src="${fileUrl}" style="width: 90%; height: 80vh; border: none; background: white;"></iframe>`;
+        } 
+        else if (fileNameLower.endsWith('.xlsx') || fileNameLower.endsWith('.xls')) {
+            fetch(fileUrl).then(res => res.arrayBuffer()).then(ab => {
+                const workbook = XLSX.read(new Uint8Array(ab), {type: 'array'});
+                modalPreview.innerHTML = `<div class="office-view-container">${XLSX.utils.sheet_to_html(workbook.Sheets[workbook.SheetNames[0]])}</div>`;
+            }).catch(() => modalPreview.innerHTML = '<p style="color:red;">Lỗi đọc file Excel.</p>');
+        } 
+        else if (fileNameLower.endsWith('.docx')) {
+            fetch(fileUrl).then(res => res.arrayBuffer()).then(ab => {
+                mammoth.convertToHtml({arrayBuffer: ab}).then(res => {
+                    modalPreview.innerHTML = `<div class="office-view-container">${res.value}</div>`;
+                });
+            }).catch(() => modalPreview.innerHTML = '<p style="color:red;">Lỗi đọc file Word.</p>');
+        } 
+        else {
+            modalPreview.innerHTML = `<div class="document-preview-box"><div style="font-size: 80px;">${getFileIcon(fileName)}</div><p>Không hỗ trợ xem trước định dạng này.</p></div>`;
+        }
+        modal.style.display = 'flex';
+    }
+
+    function closeModal() { document.getElementById('detail-modal').style.display = 'none'; }
+    function closeModalWindow(e) { if(e.target.id === 'detail-modal') closeModal(); }
+</script>
+</body>
+</html>
